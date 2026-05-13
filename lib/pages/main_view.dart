@@ -6,7 +6,7 @@ import 'package:api_test/model/imat_data_handler.dart';
 import 'package:api_test/pages/account_view.dart';
 import 'package:api_test/pages/checkout_view.dart';
 import 'package:api_test/pages/history_view.dart';
-import 'package:api_test/widgets/favorites_panel.dart';
+import 'package:api_test/widgets/favorite_panel.dart';
 import 'package:api_test/widgets/product_card.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
