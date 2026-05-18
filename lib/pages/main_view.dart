@@ -858,11 +858,7 @@ class _MainContent extends StatelessWidget {
                       child: AnimatedContainer(
                         duration: const Duration(milliseconds: 150),
                         decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [sub.gradientStart, sub.gradientEnd],
-                          ),
+                          color: AppTheme.categoryCard,
                           borderRadius: BorderRadius.circular(16),
                           border: isSelected
                               ? Border.all(
@@ -870,13 +866,6 @@ class _MainContent extends StatelessWidget {
                                   width: 3,
                                 )
                               : null,
-                          boxShadow: [
-                            BoxShadow(
-                              color: sub.gradientEnd.withOpacity(0.3),
-                              blurRadius: 8,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
                         ),
                         child: Opacity(
                           opacity: selectedSubcategoryId != null &&

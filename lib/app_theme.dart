@@ -11,6 +11,7 @@ class AppTheme {
 
   // ── iMat color tokens (matching React design exactly) ─────────────────────
   static const Color header    = Color(0xFF1B4F7C);
+  static const Color categoryCard = Color(0xFF3a749c);
   static const Color sidebar   = Color(0xFFD6E8F5);
   static const Color sidebarAct = Colors.white;
   static const Color sidebarHov = Color(0xFFBFD9EE);
