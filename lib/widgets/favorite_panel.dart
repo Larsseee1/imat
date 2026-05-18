@@ -34,7 +34,6 @@ class FavoritesPanel extends StatelessWidget {
                 children: [
                   // ── Header ────────────────────────────────────────────────
                   Container(
-                    color: AppTheme.card,
                     padding: const EdgeInsets.symmetric(
                       horizontal: 28,
                       vertical: 20,
