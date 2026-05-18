@@ -51,7 +51,7 @@ class _CheckoutViewState extends State<CheckoutView> {
     // ── Order success screen ──────────────────────────────────────────────
     if (_orderComplete) {
       return Scaffold(
-        backgroundColor: const Color(0xFFF0FDF4),
+        backgroundColor: AppTheme.bg,
         body: Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -95,7 +95,7 @@ class _CheckoutViewState extends State<CheckoutView> {
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF3F4F6),
+      backgroundColor: AppTheme.bg,
       body: Column(
         children: [
           // ── Header ────────────────────────────────────────────────────────
