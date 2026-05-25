@@ -4,6 +4,8 @@ import 'package:api_test/model/imat_data_handler.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import 'package:api_test/model/imat/shopping_item.dart';
+import 'package:api_test/model/imat/product.dart';
 
 // Stateful eftersom man behöver komma ihåg vilken order som är vald
 // När den valda ordern ändras så ritas gränssnittet om pga
@@ -28,66 +30,128 @@ class _HistoryViewState extends State<HistoryView> {
     var orders = iMat.orders;
 
     return Scaffold(
-      body: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          SizedBox(height: AppTheme.paddingLarge),
-          _header(context),
-          Expanded(
-            child: Row(
-              children: [
-                Container(
-                  width: 300,
-                  //height: 600,
-                  // Creates the list to the left.
-                  // When a user taps on an item the function _selectOrder is called
-                  // The Material widget is need to make hovering pliancy effects visible
-                  child: Material(
-                    color: const Color.fromARGB(255, 154, 172, 134),
-                    child: _ordersList(context, orders, _selectOrder),
-                  ),
-                ),
-                // Creates the view to the right showing the
-                // currently selected order.
-                Expanded(child: _orderDetails(_selectedOrder)),
-              ],
+      backgroundColor: const Color(0xFFF5F0E8),
+      body: SafeArea(
+        child: Column(
+          children: [
+            _buildHeader(context),
+            Expanded(
+              child: (_selectedOrder != null) ? _orderDetails(_selectedOrder) : ListView(
+                children: [for (var i = 0; i < orders.length; i++)
+                  ...[
+                    SizedBox(height: 8), // padding
+                    _buildOrderCard(context, orders[i], _selectOrder),
+                  ]
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
-  Widget _header(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        ElevatedButton(
-          onPressed: () {
-            Navigator.pop(context);
-          },
-          child: Text('iMat'),
+  Widget _buildHeader(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: 28,
+        vertical: 20,
+      ),
+      decoration: const BoxDecoration(
+        border: Border(
+          bottom: BorderSide(color: AppTheme.border, width: 2),
         ),
-        ElevatedButton(
-          onPressed: () {
-            Navigator.pop(context);
+      ),
+      child: Row(
+        children: [
+        const Icon(Icons.history,
+          color: AppTheme.textPrimary,
+          size: 28,
+        ),
+        const SizedBox(width: 12),
+        const Expanded(
+          child: Text('Min Historik',
+            style: TextStyle(
+              fontSize: 26,
+              fontWeight: FontWeight.w500,
+              color: AppTheme.textPrimary,
+            ),
+          ),
+        ),
+        GestureDetector(
+          onTap: () => {
+            if (_selectedOrder != null) {
+              setState(() {
+                _selectedOrder = null;
+              })
+            } else {
+              Navigator.pop(context)
+            }
           },
-          child: Text('Tillbaka'),
+          child: Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: AppTheme.border.withOpacity(0.4),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: const Icon(Icons.close,
+              size: 24,
+              color: AppTheme.textPrimary,
+            ),
+          ),
         ),
       ],
+    ),
+  );
+  }
+
+  Widget _buildOrderCard(BuildContext context, Order order, Function onTap) {
+    return GestureDetector(
+      onTap: () => _selectOrder(order),
+      child: Container(
+        decoration: BoxDecoration(
+          color: AppTheme.card,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: AppTheme.border,
+            width: 1.5,
+          ),
+        ),
+        child: Row(children: [
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(" beställningsnummer: ${order.orderNumber} datum: ${_formatDateTime(order.date)} total summa: ${order.getTotal().toStringAsFixed(2)} kr", 
+              style: const TextStyle(fontSize: 16, color: AppTheme.textPrimary, fontWeight: FontWeight.w500),
+            ),
+          ])),
+        ]),
+      ),
     );
   }
 
-  Widget _ordersList(BuildContext context, List<Order> orders, Function onTap) {
-    return ListView(
-      children: [for (final order in orders) _orderInfo(order, onTap)],
-    );
-  }
-
-  Widget _orderInfo(Order order, Function onTap) {
-    return ListTile(
-      onTap: () => onTap(order),
-      title: Text('Order ${order.orderNumber}, ${_formatDateTime(order.date)}'),
+  Widget _buildProductCard(ImatDataHandler iMat, ShoppingItem item) {
+    return Container(
+      decoration: BoxDecoration(
+        color: AppTheme.card,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: AppTheme.border,
+          width: 1.5,
+        ),
+      ),
+      child: Row(children: [
+        ClipRRect(
+          borderRadius: const BorderRadius.horizontal(left: Radius.circular(14)),
+          child: SizedBox(width: 80, height: 80, child: iMat.getImage(item.product)),
+        ),
+        SizedBox(width: 16),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(item.product.name, 
+            style: const TextStyle(fontSize: 16, color: AppTheme.textPrimary, fontWeight: FontWeight.w500),
+          ),
+          const SizedBox(width: 4),
+          Text("${item.amount.toStringAsFixed(2)}x ${item.product.price.toStringAsFixed(2)} ${item.product.unit}"),
+        ])),
+      ]),
     );
   }
 
@@ -111,18 +175,22 @@ class _HistoryViewState extends State<HistoryView> {
   // which is a what to use to create an empty widget.
   Widget _orderDetails(Order? order) {
     if (order != null) {
+      var iMat = Provider.of<ImatDataHandler>(context, listen: false);
       return Column(
         children: [
           Text(
-            'Order ${order.orderNumber}',
+            'Beställningsnummer: ${order.orderNumber}',
             style: Theme.of(context).textTheme.headlineSmall,
           ),
           SizedBox(height: AppTheme.paddingSmall),
           for (final item in order.items)
-            Text('${item.product.name}, ${item.amount}'),
+            ...[
+              _buildProductCard(iMat, item),
+              SizedBox(height: 8),
+            ],
           SizedBox(height: AppTheme.paddingSmall),
           Text(
-            'Totalt: ${order.getTotal().toStringAsFixed(2)}kr',
+            'Totalt: ${order.getTotal().toStringAsFixed(2)} kr',
             style: TextStyle(fontWeight: FontWeight.bold),
           ),
         ],
