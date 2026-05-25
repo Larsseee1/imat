@@ -7,12 +7,16 @@ class SubCategoryConfig {
   final String name;
   final String icon;
   final List<ProductCategory> productCategories;
+  final Color gradientStart;
+  final Color gradientEnd;
  
   const SubCategoryConfig({
     required this.id,
     required this.name,
     required this.icon,
     required this.productCategories,
+    required this.gradientStart,
+    required this.gradientEnd,
   });
 }
  
@@ -51,6 +55,8 @@ final List<CategoryGroup> categoryGroups = [
           ProductCategory.EXOTIC_FRUIT,
           ProductCategory.MELONS,
         ],
+        gradientStart: const Color(0xFFFB923C),
+        gradientEnd: const Color(0xFFEA580C),
       ),
       SubCategoryConfig(
         id: 'grönsaker',
@@ -62,6 +68,8 @@ final List<CategoryGroup> categoryGroups = [
           ProductCategory.ROOT_VEGETABLE,
           ProductCategory.HERB,
         ],
+        gradientStart: const Color(0xFF22C55E),
+        gradientEnd: const Color(0xFF15803D),
       ),
       SubCategoryConfig(
         id: 'bär',
@@ -71,6 +79,8 @@ final List<CategoryGroup> categoryGroups = [
           ProductCategory.BERRY,
           ProductCategory.CITRUS_FRUIT,
         ],
+        gradientStart: const Color(0xFFF87171),
+        gradientEnd: const Color(0xFFDC2626),
       ),
     ],
   ),
@@ -84,6 +94,8 @@ final List<CategoryGroup> categoryGroups = [
         name: 'Mejeri & Ägg',
         icon: '🥛',
         productCategories: [ProductCategory.DAIRIES],
+        gradientStart: const Color(0xFF7DD3FC),
+        gradientEnd: const Color(0xFF0284C7),
       ),
     ],
   ),
@@ -97,6 +109,8 @@ final List<CategoryGroup> categoryGroups = [
         name: 'Bröd',
         icon: '🍞',
         productCategories: [ProductCategory.BREAD],
+        gradientStart: const Color(0xFFF59E0B),
+        gradientEnd: const Color(0xFFB45309),
       ),
       SubCategoryConfig(
         id: 'pasta',
@@ -106,18 +120,24 @@ final List<CategoryGroup> categoryGroups = [
           ProductCategory.PASTA,
           ProductCategory.POTATO_RICE,
         ],
+        gradientStart: const Color(0xFFFBBF24),
+        gradientEnd: const Color(0xFFD97706),
       ),
       SubCategoryConfig(
         id: 'bakning',
         name: 'Bakning',
         icon: '🧁',
         productCategories: [ProductCategory.FLOUR_SUGAR_SALT],
+        gradientStart: const Color(0xFFF9A8D4),
+        gradientEnd: const Color(0xFFDB2777),
       ),
       SubCategoryConfig(
         id: 'bönor',
         name: 'Bönor & Baljväxter',
         icon: '🫘',
         productCategories: [ProductCategory.POD],
+        gradientStart: const Color(0xFF6EE7B7),
+        gradientEnd: const Color(0xFF059669),
       ),
     ],
   ),
@@ -131,12 +151,16 @@ final List<CategoryGroup> categoryGroups = [
         name: 'Kött',
         icon: '🥩',
         productCategories: [ProductCategory.MEAT],
+        gradientStart: const Color(0xFFF87171),
+        gradientEnd: const Color(0xFFB91C1C),
       ),
       SubCategoryConfig(
         id: 'fisk',
         name: 'Fisk & Skaldjur',
         icon: '🐟',
         productCategories: [ProductCategory.FISH],
+        gradientStart: const Color(0xFF60A5FA),
+        gradientEnd: const Color(0xFF1D4ED8),
       ),
     ],
   ),
@@ -150,12 +174,16 @@ final List<CategoryGroup> categoryGroups = [
         name: 'Kalla Drycker',
         icon: '🥤',
         productCategories: [ProductCategory.COLD_DRINKS],
+        gradientStart: const Color(0xFF38BDF8),
+        gradientEnd: const Color(0xFF0369A1),
       ),
       SubCategoryConfig(
         id: 'varma',
         name: 'Varma Drycker',
         icon: '☕',
         productCategories: [ProductCategory.HOT_DRINKS],
+        gradientStart: const Color(0xFFD97706),
+        gradientEnd: const Color(0xFF92400E),
       ),
     ],
   ),
@@ -169,12 +197,16 @@ final List<CategoryGroup> categoryGroups = [
         name: 'Godis & Choklad',
         icon: '🍫',
         productCategories: [ProductCategory.SWEET],
+        gradientStart: const Color(0xFFA855F7),
+        gradientEnd: const Color(0xFFDB2777),
       ),
       SubCategoryConfig(
         id: 'nötter',
         name: 'Nötter & Frön',
         icon: '🥜',
         productCategories: [ProductCategory.NUTS_AND_SEEDS],
+        gradientStart: const Color(0xFFF59E0B),
+        gradientEnd: const Color(0xFFB45309),
       ),
     ],
   ),

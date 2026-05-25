@@ -1,7 +1,13 @@
 import 'package:api_test/app_theme.dart';
+import 'package:api_test/model/imat/credit_card.dart';
+import 'package:api_test/model/imat/customer.dart';
+import 'package:api_test/model/imat/shopping_item.dart';
 import 'package:api_test/model/imat_data_handler.dart';
+import 'package:api_test/widgets/imat_slide_panel.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
+typedef CheckoutAuthCallback = void Function({required bool register});
 
 enum _CheckoutStep { cart, delivery, payment, confirm }
 
@@ -26,7 +32,14 @@ extension _StepLabel on _CheckoutStep {
 }
 
 class CheckoutView extends StatefulWidget {
-  const CheckoutView({super.key});
+  const CheckoutView({
+    super.key,
+    required this.onClose,
+    this.onRequireAuth,
+  });
+
+  final VoidCallback onClose;
+  final CheckoutAuthCallback? onRequireAuth;
 
   @override
   State<CheckoutView> createState() => _CheckoutViewState();
@@ -38,6 +51,16 @@ class _CheckoutViewState extends State<CheckoutView> {
   bool _orderComplete = false;
 
   static const double _deliveryFee = 49.0;
+  final ScrollController _scrollController = ScrollController();
+
+  /// Inline undo for cart step only (same slot as "Töm varukorg").
+  List<ShoppingItem>? _cartStepUndoSnapshot;
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -48,31 +71,30 @@ class _CheckoutViewState extends State<CheckoutView> {
     final customer = iMat.getCustomer();
     final card = iMat.getCreditCard();
 
-    // ── Order success screen ──────────────────────────────────────────────
     if (_orderComplete) {
-      return Scaffold(
-        backgroundColor: AppTheme.bg,
-        body: Center(
+      return ImatSlidePanel(
+        title: 'Kassa',
+        icon: Icons.shopping_cart_outlined,
+        maxWidth: ImatSlidePanel.kPanelMaxWidth,
+        onClose: widget.onClose,
+        child: Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Container(
-                width: 160,
-                height: 160,
+                width: 144,
+                height: 144,
                 decoration: const BoxDecoration(
                   color: AppTheme.green,
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(
-                  Icons.check,
-                  size: 90,
-                  color: Colors.white,
-                ),
+                child: const Icon(Icons.check, size: 88, color: Colors.white),
               ),
-              const SizedBox(height: 40),
+              const SizedBox(height: 24),
               const Text(
                 'Tack för din beställning!',
                 style: TextStyle(
+                  fontFamily: 'Georgia',
                   fontSize: 36,
                   fontWeight: FontWeight.w500,
                   color: AppTheme.green,
@@ -81,12 +103,12 @@ class _CheckoutViewState extends State<CheckoutView> {
               const SizedBox(height: 16),
               const Text(
                 'Din order är bekräftad',
-                style: TextStyle(fontSize: 22, color: AppTheme.textMuted),
+                style: TextStyle(fontSize: 24, color: AppTheme.textPrimary),
               ),
               const SizedBox(height: 8),
               const Text(
                 'Du kommer få ett SMS när varorna är på väg',
-                style: TextStyle(fontSize: 18, color: AppTheme.textMuted),
+                style: TextStyle(fontSize: 20, color: AppTheme.textMuted),
               ),
             ],
           ),
@@ -94,87 +116,54 @@ class _CheckoutViewState extends State<CheckoutView> {
       );
     }
 
-    return Scaffold(
-      backgroundColor: AppTheme.bg,
-      body: Column(
+    return ImatSlidePanel(
+      title: 'Kassa',
+      icon: Icons.shopping_cart_outlined,
+      maxWidth: ImatSlidePanel.kPanelMaxWidth,
+      onClose: widget.onClose,
+      child: Column(
         children: [
-          // ── Header ────────────────────────────────────────────────────────
           Container(
-            color: const Color(0xFF38BDF8),
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-            child: Row(
-              children: [
-                ElevatedButton.icon(
-                  onPressed: () => Navigator.pop(context),
-                  icon: const Icon(Icons.arrow_back, size: 22),
-                  label: const Text('Tillbaka till butiken'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: AppTheme.textPrimary,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 20,
-                      vertical: 12,
-                    ),
-                    textStyle: const TextStyle(fontSize: 16),
-                  ),
-                ),
-                const Expanded(
-                  child: Center(
-                    child: Text(
-                      'Kassa',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 28,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+            decoration: const BoxDecoration(
+              color: AppTheme.card,
+              border: Border(
+                bottom: BorderSide(color: AppTheme.border, width: 2),
+              ),
             ),
-          ),
-
-          // ── Progress indicator ─────────────────────────────────────────────
-          Container(
-            color: Colors.white,
-            padding: const EdgeInsets.symmetric(vertical: 20),
             child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 for (final step in _CheckoutStep.values) ...[
-                  _StepIndicator(
+                  _CheckoutStepChip(
                     step: step,
-                    currentStep: _step,
-                    onTap: () => setState(() => _step = step),
+                    current: _step,
+                    onTap: () => _goToStep(step, iMat, customer, card),
                   ),
                   if (step != _CheckoutStep.confirm)
-                    Container(
-                      width: 60,
-                      height: 3,
-                      color: step.index < _step.index
-                          ? AppTheme.header
-                          : Colors.grey.shade300,
+                    Expanded(
+                      child: Container(
+                        height: 4,
+                        color: AppTheme.border,
+                      ),
                     ),
                 ],
               ],
             ),
           ),
-
-          // ── Step content ───────────────────────────────────────────────────
           Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(28),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 800),
-                  child: _buildStepContent(
-                    iMat,
-                    cartItems,
-                    subtotal,
-                    total,
-                    customer,
-                    card,
-                  ),
+            child: Scrollbar(
+              controller: _scrollController,
+              thumbVisibility: true,
+              child: SingleChildScrollView(
+                controller: _scrollController,
+                padding: const EdgeInsets.all(24),
+                child: _buildStepContent(
+                  iMat,
+                  cartItems,
+                  subtotal,
+                  total,
+                  customer,
+                  card,
                 ),
               ),
             ),
@@ -182,6 +171,177 @@ class _CheckoutViewState extends State<CheckoutView> {
         ],
       ),
     );
+  }
+
+  void _onClearCartFromCartView(ImatDataHandler iMat) {
+    final snapshot = iMat
+        .getShoppingCart()
+        .items
+        .map((i) => ShoppingItem(i.product, amount: i.amount))
+        .toList(growable: false);
+    if (snapshot.isEmpty) return;
+
+    setState(() => _cartStepUndoSnapshot = snapshot);
+    iMat.shoppingCartClear();
+
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Varukorgen tömdes.'),
+        duration: Duration(seconds: 4),
+      ),
+    );
+  }
+
+  void _onUndoCartFromCartView(ImatDataHandler iMat) {
+    final snap = _cartStepUndoSnapshot;
+    if (snap == null) return;
+    iMat.shoppingCartRestore(snap);
+    setState(() => _cartStepUndoSnapshot = null);
+  }
+
+  static bool isLoggedIn(ImatDataHandler iMat) {
+    final customer = iMat.getCustomer();
+    final user = iMat.getUser();
+    return customer.firstName.isNotEmpty || user.userName.isNotEmpty;
+  }
+
+  static String? deliveryValidationError(Customer customer) {
+    if (customer.address.trim().isEmpty) {
+      return 'Leveransadress saknas. Lägg till adress under leverans eller i din profil.';
+    }
+    if (customer.postCode.trim().isEmpty) {
+      return 'Postnummer saknas.';
+    }
+    if (customer.postAddress.trim().isEmpty) {
+      return 'Ort saknas.';
+    }
+    return null;
+  }
+
+  static String? paymentValidationError(CreditCard card) {
+    if (card.cardNumber.trim().isEmpty) {
+      return 'Ingen betalmetod sparad. Lägg till betalmetod under betalning eller i din profil.';
+    }
+    return null;
+  }
+
+  void _showValidationMessage(String message) {
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        duration: const Duration(seconds: 5),
+      ),
+    );
+  }
+
+  void _promptAuth() {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Logga in för att fortsätta'),
+        content: const Text(
+          'Du måste logga in eller skapa ett konto innan du kan gå vidare till leverans och betalning.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Avbryt'),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.of(ctx).pop();
+              widget.onRequireAuth?.call(register: true);
+            },
+            child: const Text('Skapa konto'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppTheme.header),
+            onPressed: () {
+              Navigator.of(ctx).pop();
+              widget.onRequireAuth?.call(register: false);
+            },
+            child: const Text('Logga in'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  bool _canAccessStep(
+    _CheckoutStep step,
+    ImatDataHandler iMat,
+    Customer customer,
+    CreditCard card, {
+    bool showMessages = true,
+  }) {
+    if (step == _CheckoutStep.cart) return true;
+
+    if (!isLoggedIn(iMat)) {
+      if (showMessages) _promptAuth();
+      return false;
+    }
+
+    if (step.index >= _CheckoutStep.payment.index) {
+      final addrErr = deliveryValidationError(customer);
+      if (addrErr != null) {
+        if (showMessages) _showValidationMessage(addrErr);
+        return false;
+      }
+    }
+
+    if (step == _CheckoutStep.confirm) {
+      final payErr = paymentValidationError(card);
+      if (payErr != null) {
+        if (showMessages) _showValidationMessage(payErr);
+        return false;
+      }
+    }
+
+    return true;
+  }
+
+  void _goToStep(
+    _CheckoutStep step,
+    ImatDataHandler iMat,
+    Customer customer,
+    CreditCard card,
+  ) {
+    if (!_canAccessStep(step, iMat, customer, card)) return;
+    setState(() {
+      if (step == _CheckoutStep.cart) _cartStepUndoSnapshot = null;
+      _step = step;
+    });
+  }
+
+  void _tryAdvanceFromCart(ImatDataHandler iMat) {
+    if (!isLoggedIn(iMat)) {
+      _promptAuth();
+      return;
+    }
+    setState(() {
+      _cartStepUndoSnapshot = null;
+      _step = _CheckoutStep.delivery;
+    });
+  }
+
+  void _tryAdvanceFromDelivery(Customer customer) {
+    final err = deliveryValidationError(customer);
+    if (err != null) {
+      _showValidationMessage(err);
+      return;
+    }
+    setState(() => _step = _CheckoutStep.payment);
+  }
+
+  void _tryAdvanceFromPayment(CreditCard card) {
+    final err = paymentValidationError(card);
+    if (err != null) {
+      _showValidationMessage(err);
+      return;
+    }
+    setState(() => _step = _CheckoutStep.confirm);
   }
 
   Widget _buildStepContent(
@@ -200,23 +360,28 @@ class _CheckoutViewState extends State<CheckoutView> {
           subtotal: subtotal,
           deliveryFee: _deliveryFee,
           total: total,
-          onNext: () => setState(() => _step = _CheckoutStep.delivery),
+          showInlineUndo: _cartStepUndoSnapshot != null,
+          onClearCart: () => _onClearCartFromCartView(iMat),
+          onUndoCart: () => _onUndoCartFromCartView(iMat),
+          onNext: () => _tryAdvanceFromCart(iMat),
         );
 
       case _CheckoutStep.delivery:
         return _DeliveryStep(
           customer: customer,
+          onChangeAddress: _showChangeAddressDialog,
           selected: _selectedDelivery,
           onSelect: (v) => setState(() => _selectedDelivery = v),
           onBack: () => setState(() => _step = _CheckoutStep.cart),
-          onNext: () => setState(() => _step = _CheckoutStep.payment),
+          onNext: () => _tryAdvanceFromDelivery(customer),
         );
 
       case _CheckoutStep.payment:
         return _PaymentStep(
           card: card,
+          onChangePaymentMethod: _showChangePaymentMethodDialog,
           onBack: () => setState(() => _step = _CheckoutStep.delivery),
-          onNext: () => setState(() => _step = _CheckoutStep.confirm),
+          onNext: () => _tryAdvanceFromPayment(card),
         );
 
       case _CheckoutStep.confirm:
@@ -231,68 +396,198 @@ class _CheckoutViewState extends State<CheckoutView> {
           selectedDelivery: _selectedDelivery,
           onBack: () => setState(() => _step = _CheckoutStep.payment),
           onConfirm: () async {
+            if (!_canAccessStep(
+              _CheckoutStep.confirm,
+              iMat,
+              customer,
+              card,
+            )) {
+              return;
+            }
             iMat.placeOrder();
             setState(() => _orderComplete = true);
             await Future.delayed(const Duration(seconds: 4));
-            if (mounted) Navigator.pop(context);
+            if (mounted) widget.onClose();
           },
         );
     }
   }
+
+  Future<void> _showChangeAddressDialog() async {
+    final handler = context.read<ImatDataHandler>();
+    final current = handler.getCustomer();
+    final addressCtrl = TextEditingController(text: current.address);
+    final postCodeCtrl = TextEditingController(text: current.postCode);
+    final postAddressCtrl = TextEditingController(text: current.postAddress);
+
+    final res = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Ändra adress'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: addressCtrl,
+              decoration: const InputDecoration(labelText: 'Adress'),
+            ),
+            TextField(
+              controller: postCodeCtrl,
+              decoration: const InputDecoration(labelText: 'Postnummer'),
+              keyboardType: TextInputType.number,
+            ),
+            TextField(
+              controller: postAddressCtrl,
+              decoration: const InputDecoration(labelText: 'Ort'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Avbryt'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppTheme.header),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Spara'),
+          ),
+        ],
+      ),
+    );
+
+    if (res == true) {
+      final updated = Customer(
+        current.firstName,
+        current.lastName,
+        current.phoneNumber,
+        current.mobilePhoneNumber,
+        current.email,
+        addressCtrl.text.trim(),
+        postCodeCtrl.text.trim(),
+        postAddressCtrl.text.trim(),
+      );
+      handler.setCustomer(updated);
+    }
+  }
+
+  Future<void> _showChangePaymentMethodDialog() async {
+    final handler = context.read<ImatDataHandler>();
+    final current = handler.getCreditCard();
+    final typeCtrl = TextEditingController(text: current.cardType);
+    final numberCtrl = TextEditingController(text: current.cardNumber);
+    final monthCtrl = TextEditingController(text: current.validMonth.toString());
+    final yearCtrl = TextEditingController(text: current.validYear.toString());
+
+    final res = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Ändra betalmetod'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: typeCtrl,
+              decoration: const InputDecoration(labelText: 'Korttyp (t.ex. Visa)'),
+            ),
+            TextField(
+              controller: numberCtrl,
+              decoration: const InputDecoration(labelText: 'Kortnummer'),
+              keyboardType: TextInputType.number,
+            ),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: monthCtrl,
+                    decoration: const InputDecoration(labelText: 'Månad'),
+                    keyboardType: TextInputType.number,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: TextField(
+                    controller: yearCtrl,
+                    decoration: const InputDecoration(labelText: 'År'),
+                    keyboardType: TextInputType.number,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Avbryt'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppTheme.header),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Spara'),
+          ),
+        ],
+      ),
+    );
+
+    if (res == true) {
+      final m = int.tryParse(monthCtrl.text.trim());
+      final y = int.tryParse(yearCtrl.text.trim());
+
+      final updated = CreditCard(
+        typeCtrl.text.trim(),
+        current.holdersName,
+        m ?? current.validMonth,
+        y ?? current.validYear,
+        numberCtrl.text.trim(),
+        current.verificationCode,
+      );
+      handler.setCreditCard(updated);
+    }
+  }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Step indicator widget
-// ─────────────────────────────────────────────────────────────────────────────
-class _StepIndicator extends StatelessWidget {
-  const _StepIndicator({
+class _CheckoutStepChip extends StatelessWidget {
+  const _CheckoutStepChip({
     required this.step,
-    required this.currentStep,
+    required this.current,
     required this.onTap,
   });
 
   final _CheckoutStep step;
-  final _CheckoutStep currentStep;
+  final _CheckoutStep current;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final isActive = step == currentStep;
-    final isDone = step.index < currentStep.index;
-
-    return GestureDetector(
+    final active = step == current;
+    return InkWell(
       onTap: onTap,
       child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
           Container(
             width: 44,
             height: 44,
+            alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: isActive || isDone
-                  ? AppTheme.header
-                  : Colors.grey.shade300,
+              color: active ? AppTheme.header : AppTheme.border,
               shape: BoxShape.circle,
             ),
-            child: Center(
-              child: isDone
-                  ? const Icon(Icons.check, color: Colors.white, size: 22)
-                  : Text(
-                      '${step.number}',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
+            child: Text(
+              '${step.number}',
+              style: TextStyle(
+                fontSize: 20,
+                color: active ? Colors.white : AppTheme.textPrimary,
+              ),
             ),
           ),
           const SizedBox(width: 8),
           Text(
             step.label,
             style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w500,
-              color: isActive ? AppTheme.header : Colors.grey.shade500,
+              fontSize: 18,
+              color: active ? AppTheme.header : AppTheme.textMuted,
             ),
           ),
         ],
@@ -311,6 +606,9 @@ class _CartStep extends StatelessWidget {
     required this.subtotal,
     required this.deliveryFee,
     required this.total,
+    required this.showInlineUndo,
+    required this.onClearCart,
+    required this.onUndoCart,
     required this.onNext,
   });
 
@@ -319,6 +617,9 @@ class _CartStep extends StatelessWidget {
   final double subtotal;
   final double deliveryFee;
   final double total;
+  final bool showInlineUndo;
+  final VoidCallback onClearCart;
+  final VoidCallback onUndoCart;
   final VoidCallback onNext;
 
   @override
@@ -326,13 +627,65 @@ class _CartStep extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Din varukorg',
-          style: TextStyle(
-            fontSize: 32,
-            fontWeight: FontWeight.w500,
-            color: AppTheme.textPrimary,
-          ),
+        Row(
+          children: [
+            const Expanded(
+              child: Text(
+                'Din varukorg',
+                style: TextStyle(
+                  fontSize: 32,
+                  fontWeight: FontWeight.w500,
+                  color: AppTheme.textPrimary,
+                ),
+              ),
+            ),
+            SizedBox(
+              width: 168,
+              height: 44,
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: showInlineUndo
+                    ? FilledButton(
+                        onPressed: onUndoCart,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppTheme.header,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 10,
+                          ),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        child: const Text(
+                          'Ångra',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      )
+                    : items.isNotEmpty
+                        ? FilledButton.icon(
+                            onPressed: onClearCart,
+                            icon: const Icon(Icons.delete_outline, size: 20),
+                            label: const Text('Töm varukorg'),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: AppTheme.rose,
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 10,
+                              ),
+                              minimumSize: Size.zero,
+                              tapTargetSize:
+                                  MaterialTapTargetSize.shrinkWrap,
+                            ),
+                          )
+                        : const SizedBox.shrink(),
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 20),
 
@@ -417,6 +770,7 @@ class _CartStep extends StatelessWidget {
 class _DeliveryStep extends StatelessWidget {
   const _DeliveryStep({
     required this.customer,
+    required this.onChangeAddress,
     required this.selected,
     required this.onSelect,
     required this.onBack,
@@ -424,6 +778,7 @@ class _DeliveryStep extends StatelessWidget {
   });
 
   final dynamic customer;
+  final VoidCallback onChangeAddress;
   final String selected;
   final ValueChanged<String> onSelect;
   final VoidCallback onBack;
@@ -465,43 +820,55 @@ class _DeliveryStep extends StatelessWidget {
             children: [
               const Icon(Icons.location_on, color: AppTheme.header, size: 32),
               const SizedBox(width: 16),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Leveransadress',
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w600,
-                      color: AppTheme.textPrimary,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Expanded(
+                          child: Text(
+                            'Leveransadress',
+                            style: TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w600,
+                              color: AppTheme.textPrimary,
+                            ),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: onChangeAddress,
+                          child: const Text('Ändra adress'),
+                        ),
+                      ],
                     ),
-                  ),
-                  const SizedBox(height: 6),
-                  if (hasAddress) ...[
-                    Text(
-                      customer.address,
-                      style: const TextStyle(
-                        fontSize: 17,
-                        color: AppTheme.textMuted,
+                    const SizedBox(height: 6),
+                    if (hasAddress) ...[
+                      Text(
+                        customer.address,
+                        style: const TextStyle(
+                          fontSize: 17,
+                          color: AppTheme.textMuted,
+                        ),
                       ),
-                    ),
-                    Text(
-                      '${customer.postCode} ${customer.postAddress}',
-                      style: const TextStyle(
-                        fontSize: 17,
-                        color: AppTheme.textMuted,
+                      Text(
+                        '${customer.postCode} ${customer.postAddress}',
+                        style: const TextStyle(
+                          fontSize: 17,
+                          color: AppTheme.textMuted,
+                        ),
                       ),
-                    ),
-                  ] else
-                    const Text(
-                      'Ingen adress sparad. Fyll i din adress under Mitt konto.',
-                      style: TextStyle(
-                        fontSize: 16,
-                        color: AppTheme.textMuted,
-                        fontStyle: FontStyle.italic,
+                    ] else
+                      const Text(
+                        'Ingen adress sparad. Fyll i din adress under Mitt konto.',
+                        style: TextStyle(
+                          fontSize: 16,
+                          color: AppTheme.textMuted,
+                          fontStyle: FontStyle.italic,
+                        ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
             ],
           ),
@@ -593,11 +960,13 @@ class _DeliveryStep extends StatelessWidget {
 class _PaymentStep extends StatelessWidget {
   const _PaymentStep({
     required this.card,
+    required this.onChangePaymentMethod,
     required this.onBack,
     required this.onNext,
   });
 
   final dynamic card;
+  final VoidCallback onChangePaymentMethod;
   final VoidCallback onBack;
   final VoidCallback onNext;
 
@@ -642,13 +1011,23 @@ class _PaymentStep extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          'Sparad betalmetod',
-                          style: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w600,
-                            color: AppTheme.textPrimary,
-                          ),
+                        Row(
+                          children: [
+                            const Expanded(
+                              child: Text(
+                                'Sparad betalmetod',
+                                style: TextStyle(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppTheme.textPrimary,
+                                ),
+                              ),
+                            ),
+                            TextButton(
+                              onPressed: onChangePaymentMethod,
+                              child: const Text('Ändra betalmetod'),
+                            ),
+                          ],
                         ),
                         const SizedBox(height: 4),
                         if (hasCard) ...[
@@ -842,7 +1221,7 @@ class _ConfirmStep extends StatelessWidget {
           title: 'Betalning',
           content: Text(
             hasCard
-                ? '${card.cardType.isNotEmpty ? card.cardType : "Kort"} ••••$lastFour vid leverans'
+                ? '${card.cardType.isNotEmpty ? card.cardType : "Kort"} ••••$lastFour vid leverans (utgår ${card.validMonth.toString().padLeft(2, '0')}/${card.validYear})'
                 : 'Visa ••••4532 vid leverans',
             style: const TextStyle(fontSize: 17, color: AppTheme.textMuted),
           ),

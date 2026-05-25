@@ -121,6 +121,7 @@ class ImatDataHandler extends ChangeNotifier {
       _favorites[pid] = product;
       _addFavorite(product);
     }
+    notifyListeners();
   }
 
   CreditCard getCreditCard() => _creditCard;
@@ -297,6 +298,17 @@ class ImatDataHandler extends ChangeNotifier {
     _shoppingCart.clear();
 
     // Update and notify listeners
+    setShoppingCart();
+  }
+
+  /// Replace the entire cart with a provided snapshot (for undo flows).
+  /// This keeps all existing server integration via [setShoppingCart].
+  void shoppingCartRestore(List<ShoppingItem> items) {
+    _shoppingCart = ShoppingCart(
+      items
+          .map((i) => ShoppingItem(i.product, amount: i.amount))
+          .toList(growable: true),
+    );
     setShoppingCart();
   }
 
